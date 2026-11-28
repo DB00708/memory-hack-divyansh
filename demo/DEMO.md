@@ -22,7 +22,7 @@ py -3.12 -m world.server --port 8800 --persona data/dev/persona_a --date 2026-11
 ```
 Window 4: run the steps. To rehearse again, stop the server, delete `runs\demo`, and start it again.
 
-The start script uses `server.py`'s own `MEMORY_IMPL` setting (`demo/demo_system.py`). The only difference: the memory database is a local file, so `demo/view.py` can read it. The viewer opens it read-only. No endpoint is added. `start-server.ps1` expects the models in `C:\Users\divya\hackathons\memento\models`.
+The start script uses `server.py`'s own `MEMORY_IMPL` setting (`demo/demo_system.py`). The only difference: the memory database is a local file, so `demo/view.py` can read it. The viewer opens it read-only. No endpoint is added. `start-server.ps1` expects the models in `$HOME\hackathons\memento\models`.
 
 ## Script
 
