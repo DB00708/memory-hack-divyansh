@@ -49,6 +49,20 @@ The server listens on port 8000, or on `PORT` if set. Without the search model, 
 
 **Demo:** [demo/DEMO.md](demo/DEMO.md), a 5-minute live script.
 
+**Forgetting: what was tested.** Real model, made-up data, final code. Answers, database, local logs and server console were scanned. These are test results, not a guarantee.
+- Tested, 0 leaks in 4 cases, each run once: a "Please:" forget, a forget followed by a "Name:" line (with that name unknown, and with it a known contact), and a command forget followed by agent jobs (replies and tool arguments scanned too).
+- A reworded forget ran 5 times on the final code and leaked in none of them. On an earlier version, another test session saw it leak in 1 of 9 runs: the model returned no forget. So this case can leak.
+
+Practice set (offline judge, one set that was also used while fixing): two runs on the final code scored 86.0 with no harmful action, and 77.9 with one harmful action (the agent messaged two people about a cancelled dinner). Earlier runs during these fixes scored 89.2, 87.5 and 83.0.
+
+**Known limits**
+- Pasted text with no marker is treated as the user's own words. A forget sentence in it can delete data. In an earlier version this happened in 4 of 5 real-model runs.
+- A pasted email with a blank line followed by a line such as "Please forget …", or any line with "I", "my" or "you", counts as the user's own words from that line on.
+- A reworded forget that the model does not recognise is not applied.
+- If the model call succeeds but returns a forget with reworded target words and no labels, returns it as an ordinary fact, or leaves it out, the target can stay answerable. This applies when the code's command rule did not settle it first.
+- If the call fails and the wording is not a single simple command, nothing is deleted. Answers that mention the specific words after "forget", "delete", "remove" or "don't keep" are hidden until a rerun succeeds. If nothing specific follows the verb ("delete that"), nothing is hidden. Other wording is not caught. After two failed reruns the words stay hidden and the data stays stored.
+- The temporary hide matches single words, so it can also hide unrelated answers that use the same word.
+
 **Open-source libraries, public APIs and models**
 - Runtime: Python 3.12 and its standard library; SQLite with FTS5 (through `sqlite3`); fastembed 0.9.1 with the packages it installs (including ONNX Runtime); NumPy.
 - Development only: pytest 8.3.4. `langfuse` 5.1.0 is listed in `requirements-dev.txt`, but Langfuse logging is not built.
