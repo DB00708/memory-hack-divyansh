@@ -201,6 +201,14 @@ def test_d_asking_about_a_forgotten_thing_writes_no_text_to_the_logs(app):
     assert "91 lakh" not in logs(app, "traces", "ops", "changes")
 
 
+def test_d_a_later_message_that_repeats_a_forgotten_value_writes_no_text_to_the_logs(app):
+    offer(app)
+    say(app, "m2", "Forget the job offer.")
+    dm(app, "m3", "@rowan", "so it is 91 lakh?")
+    say(app, "m4", "Someone asked me whether it was 91 lakh.")
+    assert "91 lakh" not in logs(app, "traces", "ops", "changes")
+
+
 # e ------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("route", ["assistant", "contact"])
 def test_e_forget_from_others_deletes_nothing(app, route):

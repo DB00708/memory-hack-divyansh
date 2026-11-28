@@ -41,7 +41,7 @@ _PREFIX = re.compile(r"(?m)^\s*(@[\w.]+|[A-Z][a-z]+(?: [A-Z][a-z]*\.?){0,2}):[ \
 _LABELS = frozenset("""note reminder update ps todo also edit warning tip plan idea question answer summary agenda
 action deadline important status context goal heads up quick reply re to date time location venue hi hello hey
 today tomorrow tonight morning monday tuesday wednesday thursday friday saturday sunday correction fyi btw next
-done fix result list address password pin code subject from cc""".split())
+done fix result list address password pin code subject from cc please pls privacy request""".split())
 
 
 def quoted_marker(content: str) -> tuple[bool, str]:
@@ -232,7 +232,7 @@ def _save_parts(deps: Deps, parts: list[Part]) -> list[Part]:
     saved = []
     for part in parts:
         # The user's own new direct words are always saved: they may lift the filter (19).
-        own_words = part.said_by == USER_ID and part.mode == "direct"
+        own_words = _may_forget(part)
         if not own_words and deps.guard.blocks_text(part.text):
             continue
         deps.store.add_part(part)
@@ -424,6 +424,10 @@ def extract(deps: Deps, targets: list[Part]) -> None:
     forgotten: set[str] = set()
     for reply, by_ref, refs in done:
         for entry in _forget_entries(reply):
+            if not as_str(entry.get("part")):       # no part named: only one part can have asked
+                askers = [ref for ref, p in by_ref.items() if _may_forget(p)]
+                if len(askers) == 1:
+                    entry = {**entry, "part": askers[0]}
             part = by_ref.get(as_str(entry.get("part")))
             if part is None or part.id in forgotten:
                 continue

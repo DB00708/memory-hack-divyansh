@@ -34,6 +34,14 @@ def _report(endpoint: str, error: Exception) -> None:
     print(f"{endpoint} failed: {type(error).__name__}", file=sys.stderr, flush=True)
 
 
+def _strings(value: Any):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, (dict, list)):
+        for item in (value.values() if isinstance(value, dict) else value):
+            yield from _strings(item)
+
+
 class App:
     def __init__(self, *, store: Store | None = None, llm: ModelClient | None = None,
                  recorder: Recorder | None = None, guard: Guard | None = None) -> None:
@@ -61,6 +69,8 @@ class App:
 
     def add_message(self, message: dict) -> None:
         with context.request("message", str(message.get("id", "")), recorder=self.recorder):
+            self._no_text_if_forgotten(" 
+ ".join(_strings(message)))
             try:
                 ingest.handle_message(self.deps, message)
             except Exception as error:      # the harness never resends: keep serving the next request
