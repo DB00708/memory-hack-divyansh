@@ -86,33 +86,43 @@ def quoted_marker(content: str, known: set[str] | None = None) -> tuple[bool, st
     return False, ""
 
 
-# "A marker covers only the lines it heads." Every other line from the user is the user's.
-# model proposal, not approved: marker reach. "X wrote:"/"X said:" cover from the marker to the next
-# blank line; a From:/Subject: header covers the rest of the turn; ">" covers its own line; a code
-# fence covers to its closing fence; "Name: text" covers its own line; "Name:" alone covers to the
-# next blank line.
+# Marker reach, approved by the participant (D40): ">" covers only its own line. "Name:" covers its
+# line and the lines after it until a blank line or the next speaker. Email headers (From:, Sent:,
+# Subject:, Forwarded) and "X wrote:" cover all following lines until the first blank line that is
+# followed by a first-person line or a line addressing the assistant.
+# Where the decision is silent, the simplest reading: "X said:" reaches to the next blank line, and a
+# code fence to its closing fence.
 _ALONE = re.compile(r"^\s*(@[\w.]+|[A-Z][a-z]+(?: [A-Z][a-z]*\.?){0,2}):\s*$")
+_MAIL = re.compile(r"^\s*(?:(?:From|Sent|Subject):|-*\s*(?:Begin )?[Ff]orwarded(?: [Mm]essage)?\s*(?::|-+|$))")
+_MINE = re.compile(r"\b(?:i|i'm|i've|i'd|i'll|me|my|mine|forget|please|you)\b|\bremind me\b", re.I)
 
 
 def split_marked(content: str, known: set[str] | None) -> tuple[str, str]:
     """(the user's own lines, the lines under a marker)."""
     mine: list[str] = []
     covered: list[str] = []
-    to_blank = to_end = fence = False
+    to_blank = mail = after_blank = fence = False
     for line in content.split("\n"):
         if not line.strip():
-            to_blank = False
-            (covered if to_end or fence else mine).append(line)
+            to_blank, after_blank = False, True
+            (covered if mail or fence else mine).append(line)
             continue
+        if mail and after_blank and _MINE.search(norm_text(line)):
+            mail = False
+        after_blank = False
         fences = line.count("```")
-        if to_end or fence or to_blank or fences:
+        if fence or fences:
             covered.append(line)
             fence = fence != bool(fences % 2)
             continue
+        if mail:
+            covered.append(line)
+            continue
         said = _SAID.search(line)
         prefix, alone = _PREFIX.match(line), _ALONE.match(line)
-        if _HEADER.match(line):
-            to_end = True
+        named = prefix or alone
+        if _MAIL.match(line):
+            mail = True
             covered.append(line)
         elif said and norm_text(said[1]) not in USER_WORDS:
             cut = said.start()
@@ -120,11 +130,19 @@ def split_marked(content: str, known: set[str] | None) -> tuple[str, str]:
                 cut += 1
             mine.append(line[:cut])
             covered.append(line[cut:])
-            to_blank = True
-        elif _ARROW.match(line) or (prefix and _is_speaker(prefix[1], known)):
+            if line[said.start(1):said.end()].lower().endswith("wrote:"):
+                mail = True
+            else:
+                to_blank = True
+        elif _ARROW.match(line):
             covered.append(line)
-        elif alone and _is_speaker(alone[1], known):
+        elif named and _is_speaker(named[1], known):
             to_blank = True
+            covered.append(line)
+        elif named and norm_text(named[1]) in USER_WORDS:
+            to_blank = False                    # the next speaker is the user
+            mine.append(line)
+        elif to_blank:
             covered.append(line)
         else:
             mine.append(line)
