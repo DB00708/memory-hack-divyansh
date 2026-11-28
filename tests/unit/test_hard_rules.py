@@ -252,6 +252,23 @@ def test_d_a_later_repeat_is_not_stored(app, how):
     assert "91 lakh" not in logs(app, "traces", "ops", "changes")
 
 
+@pytest.mark.parametrize("failure", [RuntimeError("timeout"), "not json"])
+def test_a_matched_forget_still_runs_when_the_model_fails(app, failure):
+    offer(app)
+    say(app, "m2", "My job offer starts in May.",
+        reply(fact("event", "offer start", "May", "job offer starts in May", family="work")))
+
+    def broken(*args, **kwargs):
+        if isinstance(failure, Exception):
+            raise failure
+        return LLMResult(failure, [], "stop", Usage(), 1, "fake")
+
+    app.llm.chat = broken
+    say(app, "m3", "Forget the job offer.")
+    assert values(app) == [] and app.store.tombstones()
+    assert app.store.scan_text(["91 lakh"]) == []
+
+
 # e ------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("route", ["assistant", "contact"])
 def test_e_forget_from_others_deletes_nothing(app, route):

@@ -104,6 +104,24 @@ def rule_match(deps: Deps, part: Part) -> ForgetOp | None:
                     claim_ids=sorted({c.id for c in pool}), used_model=False)
 
 
+def fallback_match(deps: Deps, part: Part) -> ForgetOp | None:
+    """The command rule matched but did not settle the target, and the model call failed. The forget
+    still runs, from the command's own words: the facts that hold every word of the thing named."""
+    if not _may_forget(part):
+        return None
+    match = _COMMAND.match(norm_text(part.text))
+    if not match:
+        return None
+    target = match["target"].strip()
+    wanted = {w for w in words(_core(target)) if w not in STOPWORDS and w not in _CHANGE_WORDS}
+    if not wanted or _core(target) in USER_WORDS:
+        return None
+    context.ids_only()
+    ids = sorted(c.id for c in deps.store.claims()
+                 if c.predicate != "standing_rule" and wanted <= set(words(_claim_words(c))))
+    return ForgetOp(part_id=part.id, target_words=target, kind="fact", claim_ids=ids, used_model=False)
+
+
 # ------------------------------------------------------------------ target words (14, 15, 22) ----
 def _target_kind(deps: Deps, op: ForgetOp) -> tuple[str, list[Entity]]:
     core = _core(op.target_words)

@@ -343,6 +343,17 @@ def _forget_by_rule(deps: Deps, part: Part) -> bool:
     return True
 
 
+def _forget_without_model(deps: Deps, part: Part) -> bool:
+    """"A forget whose rule matched runs without the model if the call fails." True when it ran."""
+    forget = _forget_module()
+    current = deps.store.get_part(part.id)
+    op = forget.fallback_match(deps, current) if forget and current else None
+    if op is None:
+        return False
+    forget.apply(deps, op)
+    return True
+
+
 def _forget_from_model(deps: Deps, entry: dict, part: Part, refs: dict[str, Claim]) -> None:
     forget = _forget_module()
     if forget is None:
@@ -498,7 +509,8 @@ def extract(deps: Deps, targets: list[Part]) -> None:
             failed.extend(batch)
 
     for part in failed:
-        _mark_pending(deps, part)
+        if not _forget_without_model(deps, part):
+            _mark_pending(deps, part)
     # forget operations first, so the filter already covers the facts written after them
     forgotten: set[str] = set()
     for reply, by_ref, refs in done:
