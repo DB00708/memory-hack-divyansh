@@ -47,6 +47,8 @@ Each decision quotes the participant. Quotes are as typed or voice dictated. The
 
 | D28 | Fix the memory misses from the practice run before building Actions | "Fix misses first" | Assistant proposed, participant chose |
 
+| D29 | After the forget fix, build Actions before the demo | "Actions first" | Participant. The assistant had recommended the demo first |
+
 ## Other AI tools used
 
 | Tool | Used for | Participant's words | Still needed |
