@@ -69,8 +69,7 @@ class App:
 
     def add_message(self, message: dict) -> None:
         with context.request("message", str(message.get("id", "")), recorder=self.recorder):
-            self._no_text_if_forgotten(" 
- ".join(_strings(message)))
+            self._no_text_if_forgotten(" . ".join(_strings(message)))
             try:
                 ingest.handle_message(self.deps, message)
             except Exception as error:      # the harness never resends: keep serving the next request
