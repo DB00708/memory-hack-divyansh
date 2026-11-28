@@ -1,0 +1,58 @@
+# Decision log
+
+Each decision quotes the participant. Quotes are as typed or voice dictated. The coding assistant is Claude Sonnet 5.5.
+
+| ID | Decision | Participant's words | Where the idea came from |
+|---|---|---|---|
+| D1 | Build for all three tracks | "so we need to build for all three, right?" | Participant asked; the assistant confirmed from the kit |
+| D2 | Use the research notes, sorted by track | "We should actually use that doc. Let's segregate into these three tracks" | Participant |
+| D3 | Public repository from the kit template | "you can repository, make it public" | Participant (the kit requires it) |
+| D4 | Track prompts, memory before and after, tokens, model, latency and reasoning effort | "so that you can know what prompt is going in. Of course, with PII and what memory was spent, what was the memory earlier, what was the memory now" | Participant |
+| D5 | Send token usage to Langfuse | "we should provide the tokens usage in order to help Iangfuse" | Participant |
+| D6 | Repository structure as proposed | "I am agreeing with your proposed structure." | Assistant proposed, participant approved |
+| D7 | The returned `trace` holds IDs and counts only | "sure" (reply to "I propose returning only IDs and counts there") | Assistant proposed, participant approved |
+| D8 | Langfuse is off during evaluation; local logs stay | "makes sense" | Assistant proposed, participant approved |
+| D9 | When masking is unsure, hide | "missing things is better than exposing" | Participant. **Assistant's reading:** losing some log detail is better than showing personal data |
+| D10 | The participant proposes the memory design and has the final say | "Then I will propose everything." "we will make sure that my proposal will be the final say here" | Participant |
+
+| D11 | First end-to-end memory proposal. Under test, not final | [Round 1, word for word](participant-proposal-round-1.md) | Participant |
+
+| D12 | Forget flow, round 2. Under test, not final | [Round 2, word for word](participant-proposal-round-2-forget.md) | Participant, answering the assistant's test questions |
+
+| D13 | Logs, unclear forget requests and the gym case, round 3. Under test, not final | [Round 3, word for word](participant-proposal-round-3.md) | Participant, answering the assistant's test questions |
+
+| D14 | Forget flow, what remains after deletion, local logs, round 4. Under test, not final | [Round 4](proposal-round-4-pasted.md). Typed: "for the 1st one", then pasted text | Participant. On the pasted text: "i wrote them" |
+
+| D15 | Who can ask to forget, round 5. Under test, not final | [Round 5, word for word](participant-proposal-round-5.md) | Participant |
+
+| D16 | Forget flow diagram, round 6. To be replaced | Sent as an image with no typed text. Removed from the repo at the participant's request | Participant. Drawn with Miro AI (see below) |
+
+| D17 | Update flow diagram, round 7. To be replaced | Sent as an image with the words "for update". Removed from the repo at the participant's request | Participant. Drawn with Miro AI (see below) |
+
+| D18 | Delete flow, round 8. Diagram to be replaced | [Text](proposal-round-8-delete.md). The diagram was removed from the repo at the participant's request | Participant. Diagram drawn with Miro AI (see below) |
+
+| D19 | Design version 2: end to end, Remember, Update, Recall and Forget | Typed: "e2e remember update recall & forget", with four diagrams: [1](diagrams/v2-1-end-to-end.webp), [2](diagrams/v2-2-remember.webp), [3](diagrams/v2-3-update.webp), [4](diagrams/v2-4-recall-and-forget.webp). [Assistant's review](review-v2.md) | Participant: "Completely me. It is completely me. Miro AI was just making the boxes look good." |
+
+| D20 | Design version 3, with changes marked by problem number | Typed: "e2e remember update recall & forget", with four diagrams: [1](diagrams/v3-1-end-to-end.webp), [2](diagrams/v3-2-remember.webp), [3](diagrams/v3-3-update.webp), [4](diagrams/v3-4-recall-and-forget.webp). [Assistant's review](review-v3.md) | Participant, answering the assistant's numbered problems. Drawn with Miro AI |
+
+## Other AI tools used
+
+| Tool | Used for | Participant's words | Still needed |
+|---|---|---|---|
+| Miro AI | Diagrams in D16 to D18 | "Diagrams actually I used Miro AI where actually I made some boxes and then told him to refine those boxes." | On what it changed: "Completely me. It is completely me. Miro AI was just making the boxes look good. That's it." On its chat: it "contains some things which I don't want to share." Still to do: list it in `MEMORY.md`, and settle what goes in `prompt_history/` (the kit allows removing personal data and trimming unrelated work, if stated) |
+
+## How memory design decisions are made (from D10)
+
+1. The participant describes each mechanism first, with the reason.
+2. The assistant tests it with practice messages and the kit's rules. It reports what breaks and does not supply the fix.
+3. The participant decides the fix. Either side can correct or debate the other, with evidence.
+4. This log records the participant's own words. A gap stays blank until the participant fills it.
+5. The assistant builds only what was described. If something is missing, it asks.
+
+## Open, for the participant
+
+| ID | Question |
+|---|---|
+| O1 | When the user says "forget X", what happens to old log records that contain it? D7 covers only the returned `trace`. |
+| O2 | The memory design: the seven headings in [HLD section 7](HLD.md#7-design-slots-for-the-participant). |
+| O3 | What the live demo shows. It is 40% of the event score. |
