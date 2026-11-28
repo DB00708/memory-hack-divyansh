@@ -19,6 +19,10 @@ from assistant.memory.common import norm_text, parse_ts
 MESSAGE_TOOLS = ("slack_send_message", "slack_schedule_message", "email_send", "email_reply")
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 _CLOCK = re.compile(r"([01]?\d|2[0-3]):([0-5]\d)")
+# Quiet hours that start in the evening and state no end cover the night too, until the morning.
+MORNING = "08:00"               # model proposal, not approved: the hour the night ends
+EVENING = "17:00"               # model proposal, not approved: a later start is an evening start
+_NO_END = ("", "23:59", "24:00", "00:00")      # how "no stated end" arrives from the rules call
 
 
 @dataclass
@@ -50,6 +54,9 @@ class Rules:
             rule = {"who": who, "days": [d for d in days if d in DAYS], "date": str(raw.get("date") or "")[:10],
                     "start": str(raw.get("start") or ""), "end": str(raw.get("end") or ""),
                     "label": str(raw.get("label") or kind)}
+            if (kind == "no_send" and rule["end"] in _NO_END and _CLOCK.fullmatch(rule["start"])
+                    and rule["start"].zfill(5) >= EVENING):
+                rule["end"] = MORNING
             if kind == "never" and who:
                 rules.never.append(rule)
             elif kind in ("no_send", "busy") and _CLOCK.fullmatch(rule["start"]) and _CLOCK.fullmatch(rule["end"]):
