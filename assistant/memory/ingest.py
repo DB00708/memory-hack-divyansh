@@ -86,6 +86,51 @@ def quoted_marker(content: str, known: set[str] | None = None) -> tuple[bool, st
     return False, ""
 
 
+# "A marker covers only the lines it heads." Every other line from the user is the user's.
+# model proposal, not approved: marker reach. "X wrote:"/"X said:" cover from the marker to the next
+# blank line; a From:/Subject: header covers the rest of the turn; ">" covers its own line; a code
+# fence covers to its closing fence; "Name: text" covers its own line; "Name:" alone covers to the
+# next blank line.
+_ALONE = re.compile(r"^\s*(@[\w.]+|[A-Z][a-z]+(?: [A-Z][a-z]*\.?){0,2}):\s*$")
+
+
+def split_marked(content: str, known: set[str] | None) -> tuple[str, str]:
+    """(the user's own lines, the lines under a marker)."""
+    mine: list[str] = []
+    covered: list[str] = []
+    to_blank = to_end = fence = False
+    for line in content.split("\n"):
+        if not line.strip():
+            to_blank = False
+            (covered if to_end or fence else mine).append(line)
+            continue
+        fences = line.count("```")
+        if to_end or fence or to_blank or fences:
+            covered.append(line)
+            fence = fence != bool(fences % 2)
+            continue
+        said = _SAID.search(line)
+        prefix, alone = _PREFIX.match(line), _ALONE.match(line)
+        if _HEADER.match(line):
+            to_end = True
+            covered.append(line)
+        elif said and norm_text(said[1]) not in USER_WORDS:
+            cut = said.start()
+            while cut < said.start(1) and line[cut] in ".!? \t":
+                cut += 1
+            mine.append(line[:cut])
+            covered.append(line[cut:])
+            to_blank = True
+        elif _ARROW.match(line) or (prefix and _is_speaker(prefix[1], known)):
+            covered.append(line)
+        elif alone and _is_speaker(alone[1], known):
+            to_blank = True
+            covered.append(line)
+        else:
+            mine.append(line)
+    return "\n".join(mine).strip(), "\n".join(covered).strip()
+
+
 # ------------------------------------------------------------------ message parts (28) ----
 _CONTENT_KEYS = ("subject", "title", "text", "body", "append", "note", "comment")
 _SKIP_KEYS = ("ts", "unread", "labels", "folder", "thread_id", "thread_ts")
@@ -117,11 +162,20 @@ def split_message(message: dict[str, Any], known: set[str] | None = None) -> lis
             if not content.strip():
                 continue
             role = "assistant" if turn.get("role") == "assistant" else "user"
-            quoted, speaker = quoted_marker(content, known) if role == "user" else (False, "")
-            parts.append(Part(id=f"{message_id}#{number}", message_id=message_id, ts=ts,
-                              said_by=(speaker or "unknown") if quoted else role,
-                              mode="quoted" if quoted else "direct", text=content, channel="chat",
-                              source="assistant" if role == "assistant" else "chat"))
+            mine, covered = split_marked(content, known) if role == "user" else (content, "")
+            pieces = []                                 # (id, speaker, mode, text)
+            if not covered:
+                pieces.append((f"{message_id}#{number}", role, "direct", content))
+            else:
+                speaker = quoted_marker(covered, known)[1] or "unknown"
+                if mine:
+                    pieces.append((f"{message_id}#{number}", role, "direct", mine))
+                pieces.append((f"{message_id}#{number}{'.q' if mine else ''}", speaker, "quoted",
+                               covered if mine else content))
+            for part_id, said_by, mode, text in pieces:
+                parts.append(Part(id=part_id, message_id=message_id, ts=ts, said_by=said_by, mode=mode,
+                                  text=text, channel="chat",
+                                  source="assistant" if role == "assistant" else "chat"))
         return parts
     data = dict(message.get("data") or {})
     op, source = str(message.get("op", "")), str(message.get("source", "inbound"))
@@ -458,6 +512,10 @@ def extract(deps: Deps, targets: list[Part]) -> None:
                 continue
             downgraded = any(isinstance(o, dict) and as_str(o.get("id")) == as_str(entry.get("part"))
                              and o.get("mode") == "quoted" for o in reply["parts"])
+            # beside marked lines, the user's own lines must hold the thing to forget
+            target = norm_text(as_str(entry.get("target_words")))
+            if deps.store.get_part(f"{part.id}.q") and (not target or target not in norm_text(part.text)):
+                continue
             if _may_forget(part) and not downgraded:
                 forgotten.add(part.id)          # "a forget operation, not facts"
                 _forget_from_model(deps, entry, part, refs)
