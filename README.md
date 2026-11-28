@@ -9,6 +9,55 @@ each step ends with a check so you know it worked.
 
 ---
 
+## Our system
+
+A personal-assistant memory and agent (track: **Update**). The design is described in [MEMORY.md](MEMORY.md). The code is in `assistant/` and `observability/`; `memory.py` is the entry point.
+
+**Run with Docker.** Put the key in `.env` (never commit it), then:
+
+```
+docker compose up --build
+```
+
+`build.sh` downloads the search model while the image is built. The Docker run was not re-checked when this section was written.
+
+**Run locally** (Python 3.12, PowerShell). Install the packages:
+
+```powershell
+py -3.12 -m pip install -r requirements.txt
+```
+
+Download the search model once. This needs `sh` (Git for Windows), and `python` must be Python 3.12:
+
+```powershell
+$env:MEMENTO_MODEL_DIR = "$PWD\..\models"; sh build.sh
+```
+
+In one window, start the gateway:
+
+```powershell
+py -3.12 -m harness.proxy --port 8787
+```
+
+In another, with `MEMENTO_MODEL_DIR` set to the same folder, start the server:
+
+```powershell
+$env:OPENAI_BASE_URL = "http://127.0.0.1:8787/v1"; py -3.12 server.py
+```
+
+The server listens on port 8000, or on `PORT` if set. Without the search model, search uses keywords only.
+
+**Demo:** [demo/DEMO.md](demo/DEMO.md), a 5-minute live script.
+
+**Open-source libraries, public APIs and models**
+- Runtime: Python 3.12 and its standard library; SQLite with FTS5 (through `sqlite3`); fastembed 0.9.1 with the packages it installs (including ONNX Runtime); NumPy.
+- Development only: pytest 8.3.4. `langfuse` 5.1.0 is listed in `requirements-dev.txt`, but Langfuse logging is not built.
+- Packaging: Docker with the `python:3.12-slim` image. The organisers' kit supplies the harness, mock world, server and Dockerfile.
+- Public API: only the OpenAI-compatible model endpoint set by `OPENAI_BASE_URL` (the compose file defaults to OpenRouter).
+- Models: `deepseek/deepseek-v4.1-flash` at runtime; `BAAI/bge-small-en-v1.5`, run locally, for search.
+
+---
+
 ## 1. Install the prerequisites
 
 You need: **Git**, **Python 3.10+**, **Docker Desktop**, a **GitHub account**, and the AI
