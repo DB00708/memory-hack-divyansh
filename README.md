@@ -51,7 +51,7 @@ The server listens on port 8000, or on `PORT` if set. Without the search model, 
 
 **Forgetting: what was tested.** Real model, made-up data, final code. Answers, database, local logs and server console were scanned. These are test results, not a guarantee.
 - Tested, 0 leaks in 4 cases, each run once: a "Please:" forget, a forget followed by a "Name:" line (with that name unknown, and with it a known contact), and a command forget followed by agent jobs (replies and tool arguments scanned too).
-- A reworded forget ran 5 times on the final code and leaked in none of them. On an earlier version, another test session saw it leak in 1 of 9 runs: the model returned no forget. So this case can leak.
+- A reworded forget ran 5 times on the final code and leaked in none of them. On an earlier version, another test session saw it leak in 1 of 9 runs: the model returned no forget. A separate check of the final code ran it 3 more times in a fresh memory with no leak. In one faulty test run, where memory from earlier cases and earlier forgets was still loaded, it did leak into an answer and a reminder. So this case can leak.
 
 Practice set (offline judge, one set that was also used while fixing): one run on the final code scored 86.6 (questions 81.65, actions 94.0) with no harmful action. Just before the last change (temperature 0), two runs scored 86.0 with no harmful action and 77.9 with one harmful action (the agent messaged two people about a cancelled dinner). Earlier runs during these fixes scored 89.2, 87.5 and 83.0.
 
