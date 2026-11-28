@@ -35,6 +35,16 @@ Each decision quotes the participant. Quotes are as typed or voice dictated. The
 
 | D20 | Design version 3, with changes marked by problem number | Typed: "e2e remember update recall & forget", with four diagrams: [1](diagrams/v3-1-end-to-end.webp), [2](diagrams/v3-2-remember.webp), [3](diagrams/v3-3-update.webp), [4](diagrams/v3-4-recall-and-forget.webp). [Assistant's review](review-v3.md) | Participant, answering the assistant's numbered problems. Drawn with Miro AI |
 
+| D21 | Settle the open design items from test results | "Please do the testing on real data." "Let's decide this is with data only" | Participant |
+| D22 | Demo includes a video, made with the hackathon video skill | "for demo, we should actually add a video" | Participant |
+| D23 | The assistant suggests the prize track after testing | "for choosing a price track, uh, I think you should choose it. Based on the real data, we will get to know which price track would be fine for us." | Participant asked the assistant to choose |
+| D24 | Build in parallel, a coder and a reviewer for each task | "for every task you could have a coder reviewer uh, check for the subthread skill" "Under every module you should start building things parallelly which are not dependent on each other." | Participant |
+| D25 | Build order | "I think it should be with recall first, forget second, and action last. Uh, but it's up to you." | Participant, order left to the assistant |
+
+| D26 | Coder and reviewer sessions run at medium effort | "Instead of coding at high, we should code at medium effort." "For all the coders and reviewers, make it medium." | Participant |
+
+| D27 | One final reviewer instead of a reviewer for each task, to save usage. Changes D24 | "I think we should have one final reviewer." | Assistant proposed, participant chose |
+
 ## Other AI tools used
 
 | Tool | Used for | Participant's words | Still needed |
