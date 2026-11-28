@@ -137,11 +137,18 @@ def map_question(question: str, claims: list[Claim], entities: dict[str, Entity]
 
 
 # ------------------------------------------------------------------ slot path ----
+def claim_subject_predicate(claim: Claim) -> tuple[str, str]:
+    return (claim.subject_id, claim.predicate)
+
+
 def slot_items(deps: Deps, keys: list[tuple[str, str, str]], claims: list[Claim], now: str) -> list[Item]:
     """"Search that slot at as_of, filtered": the slot's facts, then saved text on the same slot."""
     items = []
+    families = {key[:2] for key in keys}
     for claim in claims:
-        if slot_of(claim) in keys:
+        # a held (ambiguous) change names no single slot, so it shows on every slot it could mean
+        held = claim.status == "ambiguous" and claim.reason and claim_subject_predicate(claim) in families
+        if slot_of(claim) in keys or held:
             label = _label(claim, now)
             if label:
                 items.append(Item(claim=claim, label=label, on_slot=True))

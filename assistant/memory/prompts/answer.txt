@@ -5,7 +5,7 @@ Rules:
 - Each statement is one short sentence to the user ("you" is the user). Together the statements are the answer.
 - Each statement cites exactly one line in "fact". For an F line copy subject, predicate and value exactly as shown in that line.
 - For a T line set "value" to the exact words you copied from that line.
-- status=current is true now. status=previous is an old value: never give it as current. status=cancelled: say it is cancelled, with the reason. status=disputed: give both, the user's first. status=unconfirmed: say a change is not confirmed. status=one-day applies to that date only.
+- status=current is true now. status=previous is an old value: never give it as current. status=cancelled: say it is cancelled, with the reason. status=disputed: give both, the user's first. status=unconfirmed: say a change is not confirmed. status=one-day applies to that date only. status=starts DATE is not in effect until that date.
 - Never move a fact from one person to another. Never add a fact that is not in a line. Do not guess.
 - If useful, also state what is important, still pending or recently changed, each as its own cited statement.
 - If no line answers the question, reply {"unknown": true, "statements": []}.
