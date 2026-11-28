@@ -15,7 +15,7 @@ Code picks facts by slot, or gathers them for open questions, and fits them into
 In one-value slots, new values **supersede** old ones, which are kept. Cancellations are marked; one-day exceptions are separate. A contact's change to a personal slot is disputed; unclear changes are held as ambiguous.
 
 ## 5. What a delete removes
-Only the user's direct chat turn can ask. Lines under a marker cannot ask. Simple commands are matched by code †, even if the model call then fails; others use the model. If that call fails and the user's line says forget, delete, remove or "don't keep", answers mentioning the specific words after it are hidden until a rerun succeeds; nothing is deleted. **Two main scopes:** forget the change (newest version only) or the thing (every selected version).
+Only the user's direct chat turn can ask. Lines under a marker cannot ask. Simple commands are matched by code †, even if the model call then fails; others use the model. Otherwise, if that call fails and the user's line says forget, delete, remove or "don't keep", answers mentioning the specific words after it are hidden until a rerun succeeds; nothing is deleted. **Two main scopes:** forget the change (newest version only) or the thing (every selected version).
 **Cascade:** matching facts, parts stating them (including assistant copies), facts left without a source, unused entities, matching agent writes and local text-log records, including before and after text. A leak scan quarantines claims still matching.
 **Filter and egress check:** keyed hashes block re-learning from others and filter search, answers, tool results, writes and replies. A later matching message, question or job logs no text. A direct restatement unblocks only its terms. Outside-app data is not deleted.
 
@@ -23,7 +23,7 @@ Only the user's direct chat turn can ask. Lines under a marker cannot ask. Simpl
 Job requests are not saved. Memory becomes no-send, busy and never-message checks. Code also checks recipients, calendar conflicts, forgotten text and repeated writes. Blocked writes get a reversible alternative or a draft. If rule compilation fails, message and calendar writes are blocked. Quiet periods from 17:00 † without a stated end last until 08:00 †.
 
 ## 7. Cost
-Limits: `/message` 2 calls and 10,000 input tokens; `/answer` 2 calls and 4,000. One practice run: 1.2 calls per answer; $0.030 total.
+Limits: `/message` 2 calls and 10,000 input tokens; `/answer` 2 calls and 4,000. One practice run on the final code: 1.1 calls per answer; $0.028 total.
 
 ## 8. Tools I coded with
 - Claude Code with `claude-sonnet-5-5` (coding, all sessions).
@@ -40,5 +40,5 @@ Raw sessions are in `prompt_history/`, trimmed of tool output and personal data.
 - "What does the offer pay" style recall failed in one control run.
 - Code enforces only supported standing-rule kinds.
 - In the 9 pm demo, one run scheduled for morning; another only offered to. Neither sent in the quiet period.
-- Practice scores use one set used while fixing, with the offline judge. On the final code two runs scored 86.0 and 77.9; the 77.9 run had one harmful action (a message about a cancelled dinner).
+- Practice scores use one set used while fixing, with the offline judge. One run on the final code scored 86.6 with no harmful action. Just before the last change (temperature 0), runs scored 86.0 and 77.9; the 77.9 run had one harmful action (a message about a cancelled dinner).
 - Word-based forgetting can miss rewordings or overblock. Quarantined rows are not retried.
