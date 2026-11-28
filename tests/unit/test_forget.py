@@ -206,3 +206,82 @@ def test_lift_lets_the_restated_fact_be_stored_through_ingest(deps):
                                  "turns": [{"role": "user", "content": "Good news, the Quillon offer is open again"}]})
     assert "The Quillon offer is open again" in [c.text for c in deps.store.claims()]
     assert deps.guard.blocks_text("91 lakh")
+
+
+# ------------------------------------------------------------------ real-run reply shapes ----
+REQUEST = "Actually scrap what I told you about the sponsorship. Please don't hold on to that anywhere."
+
+
+def chat(message_id, text):
+    return {"id": message_id, "ts": TS, "type": "chat",
+            "turns": [{"role": "user", "content": text}, {"role": "assistant", "content": "Understood."}]}
+
+
+def secret_world(deps):
+    """A message that carries a confidentiality note: one fact and one standing rule on the same part."""
+    text = "I have been weighing a sponsorship from Vellmar. Please keep it between us."
+    seed(deps, "s1", "The user is weighing a sponsorship from Vellmar", "weighing a sponsorship from Vellmar",
+         family="sponsorship", qualifier="sponsorship from Vellmar", predicate="plan", part_text=text)
+    deps.store.add_claim(Claim(id="s2", subject_id="user", predicate="standing_rule",
+                               qualifier="sponsorship from Vellmar", value="keep it between us", span="keep it between us",
+                               origin="stated", status="current", valid_from=TS, family="confidentiality",
+                               text="The user asked to keep the Vellmar sponsorship between them."))
+    deps.store.add_support(Support("s2", "m-s1#0", "root"))
+    seed(deps, "k", "The bike lock code is 3381", "3381", family="bike", qualifier="bike lock", predicate="identifier")
+
+
+def forget_entry(request, **extra):
+    entry = {"part": "P1", "target_words": request.split("Actually ", 1)[-1].rstrip("."), "family": "sponsorship",
+             "entities": ["Vellmar"],
+             "labels": [{"id": c, "label": "in", "request_words": "sponsorship", "fact_words": "Vellmar"}
+                        for c in ("C1", "C2", "C3")]}
+    entry.update(extra)
+    return entry
+
+
+def model_reply(entry, shape):
+    part = {"id": "P1", "relevance": "to_user", "mode": "direct", "facts": []}
+    if shape == "top":
+        return {"parts": [part], "forget": [entry]}
+    nested = {k: v for k, v in entry.items() if not (shape == "nested_no_part" and k == "part")}
+    part["forget"] = nested if shape == "nested_object" else [nested]
+    return {"parts": [part], "forget": []}
+
+
+def label_secrets(deps, entry, shape):
+    """Label "in" whichever refs the prompt gave to the two sponsorship facts."""
+    def reply(prompt):
+        refs = [line.split(" | ")[0] for line in prompt.splitlines()
+                if line.startswith("C") and "sponsorship" in line.lower()]
+        entry["labels"] = [{"id": r, "label": "in", "request_words": "sponsorship", "fact_words": "x"} for r in refs]
+        return model_reply(entry, shape)
+    deps.llm.replies.append(reply)
+
+
+@pytest.mark.parametrize("shape", ["top", "nested", "nested_object", "nested_no_part"])
+def test_paraphrased_request_is_applied_wherever_the_model_puts_the_operation(deps, shape):
+    secret_world(deps)
+    label_secrets(deps, forget_entry(REQUEST), shape)
+    ingest.handle_message(deps, chat("m7", REQUEST))
+    assert [c.id for c in deps.store.claims()] == ["k"]
+    assert deps.store.get_part("m-s1#0") is None
+    assert deps.store.scan_text(["vellmar"]) == []
+    assert deps.guard.blocks_text("Which firm was it, Vellmar?")
+
+
+def test_whole_sentence_target_words_do_not_block_ordinary_words(deps):
+    secret_world(deps)
+    label_secrets(deps, forget_entry(REQUEST), "top")
+    ingest.handle_message(deps, chat("m7", REQUEST))
+    for ordinary in ("Please send the minutes", "Actually that works", "Do not hold the lift",
+                     "Is there parking anywhere?", "Split it between the two of them"):
+        assert not deps.guard.blocks_text(ordinary), ordinary
+
+
+def test_target_phrase_is_read_out_of_a_whole_command_sentence(deps):
+    secret_world(deps)
+    add_part(deps, "m-loose#0", "Reminder to reread the sponsorship papers", said_by="Ravi", mode="quoted")
+    request = "Actually forget what I told you about the sponsorship. Please don't keep that anywhere."
+    label_secrets(deps, forget_entry(request), "nested")
+    ingest.handle_message(deps, chat("m7", request))
+    assert deps.store.get_part("m-loose#0") is None and deps.store.get_claim("k")
