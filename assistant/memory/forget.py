@@ -43,7 +43,15 @@ _CHANGE_WORDS = frozenset("move change update reschedule rescheduling shift swit
 
 
 def _core(target: str) -> str:
-    return _DETERMINER.sub("", norm_text(target)).strip(" .!?\"'")
+    """The thing named. Call 1 may copy the whole request as the target words, so when a sentence of it
+    is a forget command, only what that command names is kept."""
+    text = norm_text(target)
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
+        match = _COMMAND.match(sentence)
+        if match:
+            text = match["target"]
+            break
+    return _DETERMINER.sub("", text.strip()).strip(" .!?\"'")
 
 
 def _named_entities(deps: Deps, name: str) -> list[Entity]:
@@ -159,7 +167,10 @@ _NOT_NOUNS = frozenset("""user want wants wanted say says said told take takes t
 set move moves moved change changes changed cancel cancels cancelled start starts started meet meets send sent
 call calls called like likes prefer prefers plan plans got has have will just also now then new old very more
 into over under after before until every each some other per one two first last due off out back keep kept
-forget delete erase wipe everything anything""".split())
+forget delete erase wipe everything anything something nothing thing things stuff
+actually really please anywhere don not still currently between among them they their our ours she his her
+its who what which about around through during without within look looks looking ask asks asked asking
+tell tells telling saying hold""".split())
 
 
 def _text_of(part: Part) -> str:
@@ -341,7 +352,10 @@ def apply(deps: Deps, op: ForgetOp) -> dict:
     # a selected fact is never "kept", even when its delete failed
     kept_claims = [c for c in deps.store.claims() if c.id not in gone_claims]
     kept_parts = deps.store.parts()
-    term_sources = [*doomed_texts, *([core] if kind != "change" else [])]
+    # The request's own words count only when the deleted material says them too: how the user phrased
+    # the request is not what is forgotten.
+    deleted_words = {w for p in doomed_parts if p.id != request.id for w in words(_text_of(p))}
+    term_sources = [*doomed_texts, *([w for w in words(core) if w in deleted_words] if kind != "change" else [])]
     terms = _rare_terms(term_sources, protected, kept_claims, kept_parts)
     values = [c.value for c in selected if c.value]
     needles = _needles([*phrases, *values, *(c.text for c in selected), *(c.span for c in selected)],

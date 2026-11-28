@@ -281,6 +281,19 @@ def _forget_from_model(deps: Deps, entry: dict, part: Part, refs: dict[str, Clai
                                 claim_ids=claim_ids, used_model=True))
 
 
+def _forget_entries(reply: dict) -> list[dict]:
+    """Call 1's forget operations. The model does not always keep them at the top level: it also nests
+    them inside the part they belong to, as a list or a single object. A missed one is a leak."""
+    def listed(value: Any) -> list[dict]:
+        return [e for e in (value if isinstance(value, list) else [value]) if isinstance(e, dict)]
+
+    entries = listed(reply.get("forget"))
+    for output in as_list(reply.get("parts")):
+        if isinstance(output, dict):
+            entries += [{**e, "part": as_str(output.get("id"))} for e in listed(output.get("forget")) if e]
+    return entries
+
+
 # ------------------------------------------------------------------ the call ----
 def _prefetch(deps: Deps, parts: list[Part]) -> list[Claim]:
     query = clip(" ".join(p.text for p in parts), 2000)
@@ -406,8 +419,8 @@ def extract(deps: Deps, targets: list[Part]) -> None:
     # forget operations first, so the filter already covers the facts written after them
     forgotten: set[str] = set()
     for reply, by_ref, refs in done:
-        for entry in as_list(reply.get("forget")):
-            part = by_ref.get(as_str(entry.get("part"))) if isinstance(entry, dict) else None
+        for entry in _forget_entries(reply):
+            part = by_ref.get(as_str(entry.get("part")))
             if part is None or part.id in forgotten:
                 continue
             downgraded = any(isinstance(o, dict) and as_str(o.get("id")) == as_str(entry.get("part"))
