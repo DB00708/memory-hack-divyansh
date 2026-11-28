@@ -53,6 +53,14 @@ def test_wrong_subject_is_repaired_from_the_reserve():
     assert deps.llm.calls[1]["tokens"] <= recall.REPAIR_TOKENS
 
 
+def test_a_sentence_cannot_give_someone_elses_fact_to_the_user():
+    wrong = say("value=peanuts", "Zed", "health", "peanuts", "You are allergic to peanuts")
+    deps = make_deps(wrong, wrong)
+    person(deps, "p1", "Zed")
+    seed(deps, "c1", "peanuts", predicate="health", qualifier="allergy", subject="p1", text="Zed: peanut allergy")
+    assert "You are allergic" not in recall.answer(deps, "Who has an allergy?")["answer"]
+
+
 def test_both_fail_uses_template_only_on_the_slot():
     deps = make_deps(ModelTimeout(), "not json")
     seed(deps, "c1", "88", qualifier="bike code", text="Your bike code")
@@ -120,3 +128,42 @@ def test_normaliser():
     assert check_value("2030-03-24", "due 24th March", ts) == (True, "2030-03-24")
     assert check_value("2030-03-25", "due 24th March", ts)[0] is False
     assert check_value("88", "code is 88", ts)[0] and not check_value("8", "code is 88", ts)[0]
+
+
+def test_a_named_thing_does_not_hide_the_slot_the_question_asks_for():
+    deps = make_deps(say("value=88", "you", "identifier", "88"), say("value=07:00", "you", "schedule", "07:00"))
+    person(deps, "p1", "pool")                       # a common noun saved as an entity
+    seed(deps, "c1", "88", qualifier="locker number")
+    seed(deps, "c2", "07:00", predicate="schedule", qualifier="pool")
+    assert recall.answer(deps, "What is my pool locker number?")["evidence"][0]["message_id"] == "msg-c1"
+    assert recall.answer(deps, "What time do I go to the pool?")["evidence"][0]["message_id"] == "msg-c2"
+
+
+def test_a_filler_word_does_not_outrank_a_named_title():
+    deps = make_deps()
+    person(deps, "p1", "Blue Harbor")
+    show = seed(deps, "c1", "stopped", predicate="progress", qualifier="Blue Harbor")
+    rule = seed(deps, "c2", "use the side door", predicate="standing_rule", qualifier="doors during painting")
+    entities = {e.id: e for e in deps.store.entities()}
+    assert recall.map_question("Should I play Blue Harbor during dinner?", [show, rule], entities) == [
+        ("user", "progress", "blue harbor")]
+
+
+def test_one_word_of_a_topic_name_does_not_pick_a_slot():
+    deps = make_deps()
+    claim = seed(deps, "c1", "2030-03-24", predicate="deadline", qualifier="atlas", family="office deadline")
+    assert recall.map_question("Did someone at the office ask for help?", [claim], {}) == []
+
+
+def test_value_is_checked_at_its_own_grain():
+    ts = "2030-03-04T09:00:00+05:30"
+    assert check_value("19:00", "from next week I swim at 7 pm", ts) == (True, "19:00")
+    assert check_value("2030-03-08", "Friday at 6 pm", ts) == (True, "2030-03-08")
+    assert check_value("18:00", "from next week I swim at 7 pm", ts)[0] is False
+
+
+def test_a_time_without_am_or_pm_accepts_either_half_of_the_day():
+    ts = "2030-03-04T09:00:00+05:30"
+    assert check_value("2030-03-07T19:30", "game thursday 7:30", ts)[0]
+    assert check_value("07:30", "game at 7:30", ts)[0]
+    assert not check_value("19:30", "call at 7:30 am", ts)[0]

@@ -267,3 +267,16 @@ def test_held_change_is_shown_to_recall():
     ingest.handle_message(deps, chat("m1", ("user", "It is now on Mar 22")))
     recall.answer(deps, "When is the optician?")
     assert "status=unconfirmed" in deps.llm.calls[-1]["messages"][1]["content"]
+
+
+def test_user_name_is_learned_from_mail_sent_to_them_alone():
+    deps = make_deps(reply(fact("task", "send slides", "send slides", subject="sam"), relevance="mentions_user"),
+                     {"parts": []}, {"parts": []})
+    ingest.handle_message(deps, event("m1", {"from": "@bo", "channel": "#x", "text": "sam to send slides"}))
+    assert claims(deps)[0].subject_id != "user"
+    ingest.handle_message(deps, event("m2", {"from": "x@y.test", "to": ["all@y.test"], "folder": "inbox",
+                                             "subject": "s", "body": "b"}, op="add_email"))
+    ingest.handle_message(deps, event("m3", {"from": "@bo", "to": "@sam", "text": "hi"}))
+    assert claims(deps)[0].subject_id == "user"
+    aliases = next(e for e in deps.store.entities() if e.id == "user").aliases
+    assert "sam" in aliases and "all" not in aliases

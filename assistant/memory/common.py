@@ -54,7 +54,8 @@ STOPWORDS = frozenset("""a an the and or but of to in on at for with by from is 
 have has had i me my mine you your yours we our it its this that these those there here what when where which who
 whom whose why how much many any some anything something anyone someone will would should could can may might
 about again please tell know remember need get got go going not no yes so if then than as up out s t m re ll ve d
-time day date week today tomorrow tonight next last new""".split())
+time day date week today tomorrow tonight next last new
+during before after over under into onto while until since per via between through""".split())
 
 
 def norm_text(text: str) -> str:

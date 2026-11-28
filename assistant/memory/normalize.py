@@ -103,6 +103,18 @@ def find_time(text: str) -> str:
     return ""
 
 
+def _time_matches(span: str, wanted: str) -> bool:
+    """A time said without am or pm, such as "7:30", may be either half of the day."""
+    found = find_time(span)
+    if not found:
+        return False
+    if found == wanted:
+        return True
+    bare = not re.search(r"\d\s*[ap]\.?m\b|\bnoon\b", norm_text(span))
+    hour = int(found[:2])
+    return bare and 1 <= hour <= 11 and wanted == f"{hour + 12:02d}{found[2:]}"
+
+
 def canonical(text: str, ts: str) -> str:
     """Date, date and time, or time found in the words. Empty when there is none."""
     day, clock = find_date(text, ts), find_time(text)
@@ -140,8 +152,15 @@ def check_value(proposed: str, span: str, ts: str) -> tuple[bool, str]:
         wanted = proposed.replace(" ", "T")[:16]
         if len(wanted) < 5:
             wanted = f"0{wanted}"
-        got = canonical(span, ts)
-        return got == wanted, wanted
+        # compare at the grain of the value: a time is checked against the span's time even when
+        # the span also says when it starts, and a date against the span's date
+        if len(wanted) == 5:
+            return _time_matches(span, wanted), wanted
+        if len(wanted) == 10:
+            day = find_date(span, ts)
+            return bool(day) and day.isoformat() == wanted, wanted
+        day = find_date(span, ts)
+        return bool(day) and day.isoformat() == wanted[:10] and _time_matches(span, wanted[11:]), wanted
     got = canonical(span, ts)
     as_value = canonical(proposed, ts)
     if got and as_value and got == as_value and len(tokens(proposed, keep_stopwords=True)) <= 6:
