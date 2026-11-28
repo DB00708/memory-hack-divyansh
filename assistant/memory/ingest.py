@@ -710,3 +710,15 @@ def handle_message(deps: Deps, message: dict) -> None:
     # model proposal, not approved: the diagram's call 1 also writes a "reply". /message returns
     # only {"ok": true}, so no reply is asked for.
     link_copies(deps, [p for p in saved if _is_copy(p)])
+    _drop_filtered(deps, saved)
+
+
+def _drop_filtered(deps: Deps, saved: list[Part]) -> None:
+    """The forget filter holds for every store. The user's own new words are kept only long enough to
+    lift it (19): if they still state something forgotten, they are not kept."""
+    for part in saved:
+        current = deps.store.get_part(part.id)
+        if current is not None and deps.guard.blocks_text(current.text):
+            deps.store.delete_parts([part.id])
+            deps.recorder.memory_change(operation="drop_filtered_part", item_id=part.id,
+                                        source_message_id=part.message_id, before=None, after=None, reason="")

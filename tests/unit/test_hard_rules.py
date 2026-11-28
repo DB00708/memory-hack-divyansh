@@ -239,6 +239,19 @@ def test_a_forget_under_a_real_marker_does_nothing(app, text):
     assert "91 lakh" in values(app) and not app.store.tombstones()
 
 
+@pytest.mark.parametrize("how", ["chat", "own message to a person"])
+def test_d_a_later_repeat_is_not_stored(app, how):
+    offer(app)
+    say(app, "m2", "Forget the job offer.")
+    if how == "chat":
+        say(app, "m3", "Was it 91 lakh?")
+    else:
+        app.add_message({"id": "m3", "ts": TS, "type": "event", "source": "user", "op": "add_message",
+                         "data": {"from": "@meuser", "to": "@rowan", "text": "it was 91 lakh"}})
+    assert app.store.scan_text(["91 lakh"]) == []
+    assert "91 lakh" not in logs(app, "traces", "ops", "changes")
+
+
 # e ------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("route", ["assistant", "contact"])
 def test_e_forget_from_others_deletes_nothing(app, route):
