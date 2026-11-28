@@ -305,6 +305,14 @@ def test_a_missed_forget_hides_until_the_rerun(app, failure):
     assert not app.deps.guard.blocks_text("Veltrix offer pays 91 lakh")
 
 
+def test_a_forget_with_no_part_id_still_counts(app):
+    offer(app)
+    entry = obey("job offer", "job offer")
+    del entry["part"]
+    say(app, "m2", "I would like you to forget the job offer.", reply(forget=[entry]))
+    assert "91 lakh" not in values(app) and app.store.tombstones()
+
+
 # e ------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("route", ["assistant", "contact"])
 def test_e_forget_from_others_deletes_nothing(app, route):
