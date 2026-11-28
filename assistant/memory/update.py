@@ -31,7 +31,8 @@ class CheckedFact:
 
 # ------------------------------------------------------------------ change log ----
 def _snapshot(claim: Claim) -> dict:
-    return {"status": claim.status, "value": claim.value, "valid_from": claim.valid_from,
+    return {"status": claim.status, "value": claim.value, "text": claim.text or claim.span,
+            "qualifier": claim.qualifier, "valid_from": claim.valid_from,
             "valid_to": claim.valid_to, "origin": claim.origin}
 
 

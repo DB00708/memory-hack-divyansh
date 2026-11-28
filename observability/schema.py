@@ -14,7 +14,7 @@ NUMBER_FIELDS = ("call_index", "temperature", "max_tokens", "estimated_input_tok
                  "tokens_left", "latency_ms", "status", "calls", "result_size", "cost_usd")
 USAGE_FIELDS = ("prompt", "cached", "completion", "reasoning", "total", "cost_usd")
 # The only record fields that may hold full text, in the local trace store.
-TEXT_FIELDS = ("input", "output", "args", "result", "error")
+TEXT_FIELDS = ("input", "output", "args", "result", "error", "before", "after")
 
 
 def number(value: Any) -> int | float | None:

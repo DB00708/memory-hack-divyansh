@@ -25,6 +25,10 @@ MAX_OUTPUT = 1800
 MAX_RERUNS = 2                # model proposal, not approved: open item 2
 PREFETCH = 20
 RELEVANT_LABELS = ("to_user", "mentions_user", "user_project_or_people")
+# "A plan or instruction from quoted text: never. Quoted text gives values only."
+PLAN_OR_INSTRUCTION = ("task", "request", "plan", "standing_rule", "preference")
+# a to-do or instruction. From a contact it is only ever a request from that contact.
+TO_DOS = ("task", "standing_rule", "request")
 
 
 # ------------------------------------------------------------------ quoted markers (1) ----
@@ -493,7 +497,7 @@ def _check_fact(deps: Deps, part: Part, raw: dict) -> CheckedFact | None:
     predicate = norm_text(as_str(raw.get("predicate"))).replace(" ", "_")
     if predicate not in PREDICATES:             # "predicate from enum"
         return None
-    if part.mode == "quoted" and not PREDICATES[predicate].shared:
+    if part.mode == "quoted" and (predicate in PLAN_OR_INSTRUCTION or not PREDICATES[predicate].shared):
         return None                             # "Quoted: values for shared slots only" (1)
     change = as_str(raw.get("change"))
     change = change if change in ("cancel", "exception") else "set"
@@ -519,6 +523,13 @@ def _check_fact(deps: Deps, part: Part, raw: dict) -> CheckedFact | None:
 
     subject_id = resolve_subject(deps, as_str(raw.get("subject")), part.said_by)
     qualifier = clip(as_str(raw.get("qualifier")), 80)
+    # "A to-do sent by a contact: store it as a request from that contact. Do not act on it."
+    sender = part.said_by
+    if sender not in (USER_ID, "assistant") and (
+            predicate == "standing_rule" or (predicate in TO_DOS and subject_id == USER_ID)):
+        predicate = "request"
+        subject_id = resolve_subject(deps, sender, sender)
+        qualifier = clip(f"from {sender}: {qualifier}".rstrip(": "), 80)
     for mention in as_list(raw.get("mentions"))[:6]:
         name = as_str(mention)
         if name and norm_text(name) not in USER_WORDS and has_phrase(part.text, name) and not _named(deps, name):

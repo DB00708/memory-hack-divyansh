@@ -4,6 +4,7 @@ Round 4 stores, each in its own folder under base_dir:
   ops/      operational log: ids, timings, counts, error codes. No text.
   changes/  memory change log: operation, claim id, before and after keyed hashes, time. No text.
   traces/   local trace store: full text with secrets masked. Every record tagged. One writer, one queue.
+            It also keeps the text from before and after each memory change. Forget cleans it.
   Langfuse  not built yet.
 """
 from __future__ import annotations
@@ -137,8 +138,8 @@ class JsonlRecorder:
 
     def memory_change(self, *, operation: str, item_id: str, source_message_id: str,
                       before: Any = None, after: Any = None, reason: str = "") -> None:
-        # `reason` is free text, so it is not stored.
-        # model proposal, not approved: before and after text is not copied to the trace store either
+        # `reason` is free text, so it is not stored. The before and after text goes to the local trace
+        # store only (masked, tagged by ids), where a forget deletes and scans it.
         def write() -> None:
             if not self.enabled:
                 return
@@ -148,6 +149,9 @@ class JsonlRecorder:
                        source_message_id=schema.identifier(source_message_id),
                        before_hash=keyed_hash(before), after_hash=keyed_hash(after))
             self._append("changes", row)
+            if before is not None or after is not None:
+                self._trace("memory_change", {"label": schema.identifier(operation), "before": before,
+                                              "after": after}, [item_id, source_message_id])
         self._safely(write)
 
     # ------------------------------------------------- queue, delete, scan ----
