@@ -9,7 +9,8 @@ import uuid
 from typing import Any
 
 from assistant.contracts import Claim, Deps, Entity, ForgetOp, MemoryRef, Part, Support
-from assistant.memory.common import (PREDICATES, USER_ID, USER_WORDS, approx_tokens, as_list, as_str, clip,
+from assistant import context
+from assistant.memory.common import (COMMON_WORDS, PREDICATES, USER_ID, USER_WORDS, approx_tokens, as_list, as_str, clip,
                                      display_name, entity_names, estimate, has_phrase, load_prompt, norm_text,
                                      parse_json, parse_ts, sort_key, tokens, user_entity)
 from assistant.memory.normalize import check_value, find_date, mentions_value
@@ -324,13 +325,18 @@ def _register_people(deps: Deps, part: Part) -> None:
 
 
 # ------------------------------------------------------------------ saving ----
+def _blocks_stored(deps: Deps, text: str) -> bool:
+    """Forgets only. A temporary hide (D41) keeps and deletes nothing."""
+    return getattr(deps.guard, "blocks_stored", deps.guard.blocks_text)(text)
+
+
 def _save_parts(deps: Deps, parts: list[Part]) -> list[Part]:
     """Every part is saved before any model call. The forget filter applies to new writes."""
     saved = []
     for part in parts:
         # The user's own new direct words are always saved: they may lift the filter (19).
         own_words = _may_forget(part)
-        if not own_words and deps.guard.blocks_text(part.text):
+        if not own_words and _blocks_stored(deps, part.text):
             continue
         deps.store.add_part(part)
         deps.recorder.memory_change(operation="add_part", item_id=part.id, source_message_id=part.message_id,
@@ -558,10 +564,33 @@ def extract(deps: Deps, targets: list[Part]) -> None:
             _remember(deps, current, outputs.get(ref, {}), skip_facts=part.id in forgotten)
 
 
+# D41, the participant's rule: "if the call fails and one of my own lines contains forget, delete,
+# remove or \"don't keep\", mark the message pending and hide answers mentioning the words after that
+# verb until the rerun."
+_FORGET_VERB = re.compile(r"\b(?:forget|delete|remove|don't keep|do not keep)\b")
+
+
+def _words_to_hide(part: Part) -> list[str]:
+    """The specific words after the verb, in the user's own lines. Common words never hide anything."""
+    if not _may_forget(part):
+        return []
+    found: set[str] = set()
+    for line in part.text.split("\n"):
+        text = norm_text(line)
+        verb = _FORGET_VERB.search(text)
+        if verb:
+            found |= {w for w in tokens(text[verb.end():]) if len(w) >= 3 and w not in COMMON_WORDS}
+    return sorted(found)
+
+
 def _mark_pending(deps: Deps, part: Part) -> None:
     current = deps.store.get_part(part.id)
     if current is None:
         return
+    hide = _words_to_hide(current)
+    if hide:
+        context.ids_only()
+        current.data["_hide"] = hide
     reruns = current.data.get("_reruns")
     current.data["_reruns"] = 0 if reruns is None else int(reruns)
     current.pending = True
@@ -667,6 +696,8 @@ def _remember(deps: Deps, part: Part, output: dict, *, skip_facts: bool) -> None
     label = as_str(output.get("relevance"))
     changed = part.pending or part.relevance != label
     part.relevance, part.pending = label, False
+    if part.data.pop("_hide", None):        # the rerun succeeded: the temporary hide ends
+        changed = True
     if output.get("mode") == "quoted" and part.mode == "direct":   # the model may only downgrade
         part.mode, changed = "quoted", True
     if changed:
@@ -748,7 +779,7 @@ def _drop_filtered(deps: Deps, saved: list[Part]) -> None:
     lift it (19): if they still state something forgotten, they are not kept."""
     for part in saved:
         current = deps.store.get_part(part.id)
-        if current is not None and deps.guard.blocks_text(current.text):
+        if current is not None and _blocks_stored(deps, current.text):
             deps.store.delete_parts([part.id])
             deps.recorder.memory_change(operation="drop_filtered_part", item_id=part.id,
                                         source_message_id=part.message_id, before=None, after=None, reason="")

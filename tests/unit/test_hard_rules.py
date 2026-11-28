@@ -274,6 +274,37 @@ def test_a_matched_forget_still_runs_when_the_model_fails(app, failure):
     assert app.store.scan_text(["91 lakh"]) == []
 
 
+@pytest.mark.parametrize("failure", [RuntimeError("timeout"), '{"forget": []}'])
+def test_a_missed_forget_hides_until_the_rerun(app, failure):
+    offer(app)
+    say(app, "m2", "My parking slot is B17.",
+        reply(fact("identifier", "parking slot", "B17", "parking slot is B17", family="parking")))
+    good = app.llm.chat
+
+    def broken(*args, **kwargs):                            # both tries of call 1 fail
+        if isinstance(failure, Exception):
+            raise failure
+        return LLMResult(failure, [], "stop", Usage(), 1, "fake")
+
+    app.llm.chat = broken
+    say(app, "m3", "I would like you to remove the Veltrix offer from your records, thanks.")
+    app.llm.chat = good
+    assert "91 lakh" in values(app) and not app.store.tombstones()      # nothing is deleted
+    app.llm.seen.clear()
+    outputs = [app.answer("What does my Veltrix offer pay?"), app.answer("What do you know about my job?")]
+    app.llm.act = [{"id": "1", "type": "function", "function": {
+        "name": "reminders_create", "arguments": json.dumps({"text": "reply about the Veltrix offer"})}}]
+    world = World()
+    with context.request("act", recorder=app.recorder):
+        outputs.append(agent.run(app.deps, "Remind me to check my parking", {}, client=world))
+    for blob in (json.dumps(outputs), json.dumps(world.calls), json.dumps(app.llm.seen[-3:])):
+        assert "91 lakh" not in blob.lower() and "veltrix" not in blob.lower()
+    assert not app.deps.guard.blocks_text("My parking slot is B17.")     # common words hide nothing
+    say(app, "m4", "The weather is fine.")                              # the rerun succeeds
+    assert not any(p.data.get("_hide") for p in app.store.parts())
+    assert not app.deps.guard.blocks_text("Veltrix offer pays 91 lakh")
+
+
 # e ------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("route", ["assistant", "contact"])
 def test_e_forget_from_others_deletes_nothing(app, route):

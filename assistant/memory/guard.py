@@ -57,7 +57,16 @@ class ForgetGuard:
     def __init__(self, store: Store):
         self.store = store
 
+    def _pending_hide(self, text: str) -> bool:
+        """D41: while a failed forget waits for its rerun, nothing that mentions its words goes out."""
+        hide = {w for p in self.store.parts(pending=True) for w in p.data.get("_hide", [])}
+        return bool(hide) and not hide.isdisjoint(tokens(text, keep_stopwords=True))
+
     def blocks_text(self, text: str) -> bool:
+        return bool(text) and (self._pending_hide(text) or self.blocks_stored(text))
+
+    def blocks_stored(self, text: str) -> bool:
+        """Forgets only: what may not be stored."""
         stones = self.store.tombstones()
         if not stones or not text:
             return False
@@ -65,14 +74,20 @@ class ForgetGuard:
         return any(terms.intersection(s.term_hashes) or values.intersection(s.value_hashes) for s in stones)
 
     def blocks_claim(self, claim: Claim) -> bool:
+        if any(self._pending_hide(t) for t in (claim.value, claim.text, claim.span, claim.qualifier,
+                                               claim.reason) if t):
+            return True
+        return self.blocks_stored_claim(claim)
+
+    def blocks_stored_claim(self, claim: Claim) -> bool:
         stones = self.store.tombstones()
         if not stones:
             return False
         key = slot_hash(subject_name(self.store, claim.subject_id), claim.predicate, claim.qualifier)
         if any(key in s.slot_keys for s in stones):
             return True
-        return any(self.blocks_text(t) for t in (claim.value, claim.text, claim.span, claim.qualifier,
-                                                  claim.reason) if t)
+        return any(self.blocks_stored(t) for t in (claim.value, claim.text, claim.span, claim.qualifier,
+                                                    claim.reason) if t)
 
     # ------------------------------------------------------------ the lift (19) ----
     def lift(self, part: Part, *, span: str, family: str = "", subject: str = "", predicate: str = "",

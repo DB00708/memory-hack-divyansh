@@ -58,6 +58,17 @@ time day date week today tomorrow tonight next last new
 during before after over under into onto while until since per via between through""".split())
 
 
+# frequent words that name nothing in particular
+COMMON_WORDS = STOPWORDS | frozenset("""user want wants wanted say says said told take takes took make makes made give gave
+set move moves moved change changes changed cancel cancels cancelled start starts started meet meets send sent
+call calls called like likes prefer prefers plan plans got has have will just also now then new old very more
+into over under after before until every each some other per one two first last due off out back keep kept
+forget delete remove erase wipe everything anything something nothing thing things stuff
+actually really please anywhere don not still currently between among them they their our ours she his her
+its who what which about around through during without within look looks looking ask asks asked asking
+tell tells telling saying hold memory remember information info detail details told""".split())
+
+
 def norm_text(text: str) -> str:
     """Casefold, straighten quotes and collapse spaces."""
     text = (text or "").replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"')

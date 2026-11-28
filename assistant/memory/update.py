@@ -51,7 +51,8 @@ def _new_claim(fact: CheckedFact, part: Part, status: str, **extra) -> Claim:
 
 
 def _add(deps: Deps, claim: Claim, part: Part, operation: str, reason: str = "") -> str | None:
-    if deps.guard.blocks_claim(claim):          # the forget filter applies to new writes
+    stored = getattr(deps.guard, "blocks_stored_claim", deps.guard.blocks_claim)
+    if stored(claim):                           # the forget filter applies to new writes
         return None
     deps.store.add_claim(claim)
     deps.store.add_support(Support(claim.id, part.id, "root"))
