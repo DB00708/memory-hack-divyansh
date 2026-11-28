@@ -130,9 +130,8 @@ def test_contact_to_do_is_a_request_from_that_contact(app, predicate):
     line = "send me the Orbit deck"
     dm(app, "m1", "@rowan", line, reply(fact(predicate, "Orbit deck", line, line, family="orbit")))
     [claim] = app.store.claims()
-    names = {e.id: e.name for e in app.store.entities()}
-    assert claim.predicate == "request" and names[claim.subject_id] == "@rowan"
-    assert "@rowan" in claim.qualifier
+    [root] = app.store.supports(claim_id=claim.id)
+    assert claim.predicate == "request" and app.store.get_part(root.part_id).said_by == "@rowan"
 
 
 # c ------------------------------------------------------------------------------------------
