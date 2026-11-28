@@ -486,6 +486,15 @@ def _check_fact(deps: Deps, part: Part, raw: dict) -> CheckedFact | None:
                        text=clip(as_str(raw.get("text")), 200) or clip(span, 200))
 
 
+def _lift_filter(deps: Deps, part: Part, raw: dict) -> None:
+    """Forget box 19: "New direct user statement lifts only its own terms in its family"."""
+    lift = getattr(deps.guard, "lift", None)
+    if lift and _may_forget(part):
+        lift(part, span=as_str(raw.get("span")), family=norm_text(as_str(raw.get("family")))[:40],
+             subject=as_str(raw.get("subject")), qualifier=clip(as_str(raw.get("qualifier")), 80),
+             predicate=norm_text(as_str(raw.get("predicate"))).replace(" ", "_"))
+
+
 def _remember(deps: Deps, part: Part, output: dict, *, skip_facts: bool) -> None:
     label = as_str(output.get("relevance"))
     changed = part.pending or part.relevance != label
@@ -499,6 +508,7 @@ def _remember(deps: Deps, part: Part, output: dict, *, skip_facts: bool) -> None
     for raw in as_list(output.get("facts"))[:12]:
         if not isinstance(raw, dict):
             continue
+        _lift_filter(deps, part, raw)           # before the check: the filter covers new writes
         fact = _check_fact(deps, part, raw)
         if fact:
             apply_fact(deps, fact, part)
