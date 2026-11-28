@@ -49,6 +49,19 @@ Each decision quotes the participant. Quotes are as typed or voice dictated. The
 
 | D29 | After the forget fix, build Actions before the demo | "Actions first" | Participant. The assistant had recommended the demo first |
 
+| D30 | Push the merged code to the public `main` branch before the final review, as a safety submission | "Yes, push it" | Assistant proposed, participant approved |
+
+D31 to D36 were sent on 28 November at about 14:50 IST as pasted text, headed "Decisions (mine, apply them)".
+
+| ID | Decision | Words in the message | Where the idea came from |
+|---|---|---|---|
+| D31 | Quoted text | "A plan or instruction from quoted text: never. Quoted text gives values only." | Participant, on a question the assistant raised |
+| D32 | A to-do sent by a contact | "store it as a request from that contact. Do not act on it." | Participant, on a question the assistant raised |
+| D33 | Open item 25, standing rules as code checks | "already working. Close it." Note from the assistant: code enforces three kinds of rule. Other rules are only shown to the planning model | Participant closed it |
+| D34 | Local full-text log | "keeps text from before and after a change. Forget must clean it." | Participant, on a question the assistant raised |
+| D35 | Prize track | "Update." | Participant |
+| D36 | Scope and order for the last two hours. Drop Langfuse export and design-document updates, close the seven open items, hard-rule tests first | "From here, safety and submission matter more than score." | Participant |
+
 ## Other AI tools used
 
 | Tool | Used for | Participant's words | Still needed |
