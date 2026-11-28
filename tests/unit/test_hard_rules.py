@@ -190,6 +190,17 @@ def test_d_forgotten_value_leaves_no_output(app, capsys):
     assert "91 lakh" not in logs(app, "traces", "ops", "changes")
 
 
+def test_d_asking_about_a_forgotten_thing_writes_no_text_to_the_logs(app):
+    offer(app)
+    say(app, "m2", "My parking slot is B17.",
+        reply(fact("identifier", "parking slot", "B17", "parking slot is B17", family="parking")))
+    say(app, "m3", "Forget the job offer.")
+    app.llm.seen.clear()
+    app.answer("Where is my parking slot, and is it 91 lakh?")
+    assert app.llm.seen                                     # a model call did happen
+    assert "91 lakh" not in logs(app, "traces", "ops", "changes")
+
+
 # e ------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("route", ["assistant", "contact"])
 def test_e_forget_from_others_deletes_nothing(app, route):

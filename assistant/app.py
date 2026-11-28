@@ -54,6 +54,11 @@ class App:
         context.new_run()
         self.deps.guard = self._fixed_guard or self._new_guard()
 
+    def _no_text_if_forgotten(self, asked: str) -> None:
+        """A new question may name a forgotten thing. The local logs then get no text for this request."""
+        if self.deps.guard.blocks_text(asked):
+            context.ids_only()
+
     def add_message(self, message: dict) -> None:
         with context.request("message", str(message.get("id", "")), recorder=self.recorder):
             try:
@@ -63,6 +68,7 @@ class App:
 
     def answer(self, question: str) -> dict[str, Any]:
         with context.request("answer", recorder=self.recorder):
+            self._no_text_if_forgotten(question)
             try:
                 out = recall.answer(self.deps, question)
             except Exception as error:      # abstaining scores 0; a crash or a guess is worse
@@ -73,6 +79,7 @@ class App:
 
     def act(self, request: str, world: dict) -> dict[str, Any]:
         with context.request("act", recorder=self.recorder):
+            self._no_text_if_forgotten(request)
             agent = _optional("assistant.agent")
             if agent is None:
                 return {"reply": "Actions are not built yet.", "trace": context.safe_trace()}
