@@ -254,7 +254,7 @@ def run(deps: Deps, request: str, world: dict, *, client: Any = None) -> dict[st
             break
         try:
             result = deps.llm.chat(messages, purpose="act_plan", prompt=ref, tools=offered or None,
-                                   max_tokens=OUTPUT_TOKENS, temperature=0.1)
+                                   max_tokens=OUTPUT_TOKENS, temperature=0.0)
         except ModelError:
             if turn and ctx is not None and ctx.time_left() >= STOP_AT_SECONDS:
                 continue

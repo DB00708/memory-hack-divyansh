@@ -57,7 +57,7 @@ class HttpModelClient:
 
     def chat(self, messages: list[dict[str, Any]], *, purpose: str, prompt: PromptRef,
              memory_refs: Sequence[MemoryRef] = (), tools: list[dict[str, Any]] | None = None,
-             max_tokens: int = 500, temperature: float = 0.2,
+             max_tokens: int = 500, temperature: float = 0.0,
              reasoning_effort: str = "none") -> LLMResult:
         ctx = context.current()
         if ctx is None:
