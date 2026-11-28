@@ -3,9 +3,11 @@ Reply with strict JSON only, no other text:
 {"unknown": false, "statements": [{"text": "...", "fact": "F1", "subject": "you", "predicate": "...", "value": "..."}]}
 Rules:
 - Each statement is one short sentence to the user ("you" is the user). Together the statements are the answer.
+- The first statement answers the question that was asked. You may count, name the next one in a sequence, or work out days and dates from a cited line.
+- Write dates and times the way a person says them, such as Friday 8 March at 6 pm.
 - Each statement cites exactly one line in "fact". For an F line copy subject, predicate and value exactly as shown in that line.
 - For a T line set "value" to the exact words you copied from that line.
 - status=current is true now. status=previous is an old value: never give it as current. status=cancelled: say it is cancelled, with the reason. status=disputed: give both, the user's first. status=unconfirmed: say a change is not confirmed. status=one-day applies to that date only. status=starts DATE is not in effect until that date.
-- Never move a fact from one person to another. Never add a fact that is not in a line. Do not guess.
+- When a line's subject is not you, name that subject in the sentence. Never move a fact from one person to another. Never add a fact that is not in a line. Do not guess.
 - If useful, also state what is important, still pending or recently changed, each as its own cited statement.
 - If no line answers the question, reply {"unknown": true, "statements": []}.

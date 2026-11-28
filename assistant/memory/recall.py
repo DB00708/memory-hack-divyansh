@@ -3,6 +3,7 @@
 """
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any
@@ -28,8 +29,8 @@ MAX_SLOTS = 6                      # more matching slots than this means the que
 MAX_JOINED = 12
 MAX_TEXT_PARTS = 6
 # model proposal, not approved: open item 8. As drawn, the open path has no keyword or meaning
-# search. Set True to measure the difference on the practice questions.
-OPEN_PATH_SEARCH = False
+# search. Set MEMENTO_OPEN_PATH_SEARCH=1 to measure the difference.
+OPEN_PATH_SEARCH = os.environ.get("MEMENTO_OPEN_PATH_SEARCH") == "1"
 
 LIVE_STATUSES = ("current", "closed", "cancelled", "disputed", "ambiguous")
 COMMITMENTS = ("appointment", "event", "deadline", "travel")
@@ -118,15 +119,24 @@ def map_question(question: str, claims: list[Claim], entities: dict[str, Entity]
     scores: dict[tuple[str, str, str], float] = {}
     for claim in claims:
         info = PREDICATES.get(claim.predicate)
-        alias_words = set(tokens(claim.qualifier)) | set(tokens(claim.family))
-        alias_hits = (alias_words & asked) - named_words
+        # the topic name (family) counts only when the whole of it is asked: one common word of
+        # it, such as "work" in a two-word topic, does not point at the slot
+        family = set(tokens(claim.family))
+        alias_hits = (set(tokens(claim.qualifier)) & asked) | (family if family and family <= asked else set())
+        own_hits = alias_hits - named_words
         predicate_hit = bool(info) and any(t in asked_all for a in info.aliases for t in tokens(a, keep_stopwords=True))
         if not alias_hits and not predicate_hit:
             continue
         links = claim_links(claim, entities)
-        if named and not (named & links):
+        # the whole of a name of two or more words is the slot's own name: it counts in full
+        qualifier = set(tokens(claim.qualifier))
+        if not own_hits and len(qualifier) > 1 and qualifier <= asked:
+            own_hits = qualifier
+        # a slot with no link to a named entity still matches on its own words: a "named
+        # entity" may be an ordinary thing that only qualifies the question
+        if named and not (named & links) and not own_hits:
             continue
-        score = 2.0 * len(alias_hits) + (1.0 if predicate_hit else 0.0) + (1.0 if named & links else 0.0)
+        score = 2.0 * len(own_hits) + (1.0 if predicate_hit else 0.0) + (1.0 if named & links else 0.0)
         key = slot_of(claim)
         scores[key] = max(score, scores.get(key, 0.0))
     if not scores:
@@ -341,6 +351,21 @@ def _subject_matches(said: str, claim: Claim, entities: dict[str, Entity]) -> bo
     return any(_same(said, n) for n in entity_names(entity))
 
 
+def _text_names_subject(text: str, claim: Claim, entities: dict[str, Entity]) -> bool:
+    """The sentence itself must name a subject who is not the user. Without this, a sentence can
+    declare the right subject and still tell the user the fact is theirs."""
+    if claim.subject_id == USER_ID:
+        return True
+    entity = entities.get(claim.subject_id)
+    if entity is None:
+        return False
+    names = set()
+    for name in entity_names(entity):
+        bare = name.lstrip("@")
+        names |= {name, bare, bare.split()[0] if bare.split() else bare}
+    return any(len(n) > 1 and has_phrase(text.replace("'s", ""), n) for n in names)
+
+
 def check_statement(statement: dict[str, Any], by_ref: dict[str, Item],
                     entities: dict[str, Entity]) -> Item | None:
     """Code compares subject id, predicate and value with the cited fact."""
@@ -352,6 +377,8 @@ def check_statement(statement: dict[str, Any], by_ref: dict[str, Item],
         return item if value and norm_text(value) in norm_text(item.part.text) else None
     claim = item.claim
     if not _subject_matches(as_str(statement.get("subject")), claim, entities):
+        return None
+    if not _text_names_subject(as_str(statement.get("text")), claim, entities):
         return None
     if not _same(as_str(statement.get("predicate")), claim.predicate):
         return None

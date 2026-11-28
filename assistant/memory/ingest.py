@@ -160,6 +160,12 @@ def _learn_user_alias(deps: Deps, alias: str) -> None:
     if alias and norm_text(alias) not in [norm_text(n) for n in entity_names(user)]:
         user.aliases.append(alias)
         deps.store.upsert_entity(user)
+        # facts filed under this name before it was known to be the user move to the user
+        for entity in _named(deps, alias):
+            if entity.id != USER_ID:
+                for claim in deps.store.claims(subject_id=entity.id):
+                    claim.subject_id = USER_ID
+                    deps.store.update_claim(claim)
 
 
 def _add_person(deps: Deps, data: dict[str, Any]) -> None:
@@ -182,10 +188,34 @@ def _add_person(deps: Deps, data: dict[str, Any]) -> None:
     _new_entity(deps, name, aliases, resolved=True)
 
 
+# addresses that name a group, not one person
+_GROUP_MAILBOXES = frozenset("all team everyone staff office info hello support sales admin".split())
+
+
+def _user_address(part: Part) -> str:
+    """The user's own handle or address, read from what was sent to them alone: an incoming
+    direct message, or an inbox email with one recipient and no copies."""
+    # model proposal, not approved: how the user's own name is learned is not drawn.
+    to = part.data.get("to")
+    if part.source != "inbound":
+        return ""
+    if part.op == "add_message" and not part.data.get("channel") and isinstance(to, str) and to.startswith("@"):
+        return to
+    if part.op == "add_email" and part.data.get("folder") == "inbox" and not part.data.get("cc"):
+        if isinstance(to, list) and len(to) == 1 and "@" in str(to[0]):
+            return "" if str(to[0]).split("@")[0].casefold() in _GROUP_MAILBOXES else str(to[0])
+    return ""
+
+
 def _register_people(deps: Deps, part: Part) -> None:
     if part.channel != "event":
         return
     sender = as_str(part.data.get("from"))
+    address = _user_address(part)
+    if address:
+        bare = address.lstrip("@").split("@")[0]
+        for alias in [address] + ([bare] if bare.isalpha() else []):
+            _learn_user_alias(deps, alias)
     if part.source == "user":
         _learn_user_alias(deps, sender)
     elif sender and part.source == "inbound" and not _named(deps, sender) and "@" in sender:
