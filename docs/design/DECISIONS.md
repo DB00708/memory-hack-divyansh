@@ -45,6 +45,8 @@ Each decision quotes the participant. Quotes are as typed or voice dictated. The
 
 | D27 | One final reviewer instead of a reviewer for each task, to save usage. Changes D24 | "I think we should have one final reviewer." | Assistant proposed, participant chose |
 
+| D28 | Fix the memory misses from the practice run before building Actions | "Fix misses first" | Assistant proposed, participant chose |
+
 ## Other AI tools used
 
 | Tool | Used for | Participant's words | Still needed |
