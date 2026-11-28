@@ -128,7 +128,7 @@ def test_quoted_text_writes_shared_slots_only():
 
 
 def test_quoted_markers():
-    for text in ["> hello", "```x```", "From: a@b.c\nSubject: hi", "Priya: see you", "Lee said: ok"]:
+    for text in ["> hello", "```x```", "From: a@b.c\nSubject: hi", "Zara: see you", "Lee said: ok"]:
         assert ingest.quoted_marker(text)[0], text
     for text in ["Note for future: no calls late", "Reminder: buy milk", "I said I would go"]:
         assert not ingest.quoted_marker(text)[0], text
