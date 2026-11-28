@@ -32,7 +32,8 @@ def _may_forget(part: Part) -> bool:
 # model proposal, not approved: open item 13, the command forms. The whole part must be the one command:
 # anything else, "don't forget ..." and "forget to ..." included, goes to call 1.
 _COMMAND = re.compile(
-    r"^(?:(?:hey|ok|okay|actually|also)[,]? )?(?:(?:can|could|will|would) you )?(?:please )?"
+    r"^(?:(?:hey|ok|okay|actually|also|note|ps|reminder)[,:]? )?(?:(?:please|pls)[,:]? )?"
+    r"(?:(?:can|could|will|would) you )?(?:(?:please|pls)[,:]? )?"
     r"(?:forget|delete|erase|wipe)(?: (?!to\b))"
     r"(?:(?:what|everything|all|anything)(?: that)?(?: (?:i|i've)(?: have)? (?:told|said to) you)? about |about )?"
     r"(?P<target>[^.!?;:,\n]+?)(?:,? please)?\s*[.!?]*$")

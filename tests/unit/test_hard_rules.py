@@ -209,6 +209,14 @@ def test_d_a_later_message_that_repeats_a_forgotten_value_writes_no_text_to_the_
     assert "91 lakh" not in logs(app, "traces", "ops", "changes")
 
 
+@pytest.mark.parametrize("text", ["Please: forget my job offer.", "Note: forget my job offer.",
+                                  "PS: please forget my job offer."])
+def test_a_label_is_not_a_speaker_so_my_forget_deletes(app, text):
+    offer(app)
+    say(app, "m2", text, reply(forget=[obey("job offer", "job offer")]))
+    assert "91 lakh" not in values(app) and app.store.tombstones()
+
+
 # e ------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("route", ["assistant", "contact"])
 def test_e_forget_from_others_deletes_nothing(app, route):

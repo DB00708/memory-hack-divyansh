@@ -44,7 +44,32 @@ today tomorrow tonight morning monday tuesday wednesday thursday friday saturday
 done fix result list address password pin code subject from cc please pls privacy request""".split())
 
 
-def quoted_marker(content: str) -> tuple[bool, str]:
+# "Name:" counts only for a known person or contact. These words are never speakers.
+_NEVER_SPEAKERS = frozenset("please pls note ps p.s reminder".split())
+
+
+def _is_speaker(name: str, known: set[str] | None) -> bool:
+    first = norm_text(name).split()[0].rstrip(".")
+    if first in _NEVER_SPEAKERS:
+        return False
+    if known is None:                       # app events: any name that is not a common label
+        return first not in _LABELS
+    return bool({norm_text(name), first, norm_text(name).lstrip("@")} & known)
+
+
+def known_people(deps: Deps) -> set[str]:
+    """Names, first names and handles of the people and contacts seen so far."""
+    names = [n for e in deps.store.entities() if e.id != USER_ID for n in entity_names(e)]
+    names += [p.said_by for p in deps.store.parts()
+              if p.channel == "event" and p.said_by not in (USER_ID, "assistant", "other", "unknown")]
+    out: set[str] = set()
+    for name in map(norm_text, names):
+        if name:
+            out |= {name, name.lstrip("@"), name.split()[0]}
+    return out
+
+
+def quoted_marker(content: str, known: set[str] | None = None) -> tuple[bool, str]:
     """(is quoted, who said it). The speaker is empty when the markers do not name one."""
     content = content or ""
     said = _SAID.search(content)
@@ -54,7 +79,7 @@ def quoted_marker(content: str) -> tuple[bool, str]:
     if headers:
         return True, next((m[2].strip() for m in headers if m[1] == "From"), "")
     for prefix in _PREFIX.finditer(content):
-        if norm_text(prefix[1]).split()[0] not in _LABELS:
+        if _is_speaker(prefix[1], known):
             return True, prefix[1]
     if _ARROW.search(content) or "```" in content:
         return True, ""
@@ -82,7 +107,7 @@ def _event_text(op: str, data: dict[str, Any]) -> str:
     return f"{op}: " + "; ".join(fields)
 
 
-def split_message(message: dict[str, Any]) -> list[Part]:
+def split_message(message: dict[str, Any], known: set[str] | None = None) -> list[Part]:
     """Speaker from the role or sender, mode from the content markers. Set by code only."""
     message_id, ts = str(message.get("id", "")), str(message.get("ts", ""))
     parts: list[Part] = []
@@ -92,7 +117,7 @@ def split_message(message: dict[str, Any]) -> list[Part]:
             if not content.strip():
                 continue
             role = "assistant" if turn.get("role") == "assistant" else "user"
-            quoted, speaker = quoted_marker(content) if role == "user" else (False, "")
+            quoted, speaker = quoted_marker(content, known) if role == "user" else (False, "")
             parts.append(Part(id=f"{message_id}#{number}", message_id=message_id, ts=ts,
                               said_by=(speaker or "unknown") if quoted else role,
                               mode="quoted" if quoted else "direct", text=content, channel="chat",
@@ -600,7 +625,7 @@ def handle_message(deps: Deps, message: dict) -> None:
     """Store one message. At most 2 model calls and 10,000 input tokens; none after return."""
     if not any(e.id == USER_ID for e in deps.store.entities()):
         deps.store.upsert_entity(user_entity(deps))
-    parts = split_message(message)
+    parts = split_message(message, known_people(deps))
     for part in parts:
         _register_people(deps, part)
     saved = _save_parts(deps, parts)
